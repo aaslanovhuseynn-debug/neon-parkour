@@ -20,13 +20,13 @@ button.parry{border-color:#ff4fb0;background:#ff4fb0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),g=$('g'),hud=$('hud'),jb=$('jb');
-const G=1800,JV=560,RUN=220,DV=560,DT=.18,SX=DV/4,SY=Math.sqrt(2*G*(JV*JV/(2*G))/3);
+const G=1800,JV=560,RUN=220,DV=560,DT=.18,SX=DV*.7,SY=Math.sqrt(2*G*(JV*JV/(2*G))*.8);
 // x = вперёд, s = вбок, y = вниз. Платформы: [x, верх, длина]
-const P=[[-40,260,340],[380,240,90],[550,200,90],[720,230,90],[890,260,810],[1900,260,150],[2260,260,340],[2900,260,300],[3520,260,330],[4010,120,240],[4420,-20,420]];
-const walls=[[1050,90],[1250,140],[1500,190]];
-const CP=[[40,260],[920,260],[1620,260],[2400,260],[2940,260],[3560,260],[4060,120],[4470,-20]];
-const guns=[[2710,2450,2890],[3330,3000,3500]].map(a=>({x:a[0],from:a[1],to:a[2],t:0,side:1}));
-const orbs=[{x:3920,y:160},{x:4330,y:20}];
+const P=[[-40,260,340],[380,240,90],[550,200,90],[720,230,90],[890,260,810],[1900,260,150],[2260,260,340],[3100,260,300],[3900,260,330],[4390,120,240],[4800,-20,420]];
+const walls=[[1050,90],[1250,140],[1500,130]];
+const CP=[[40,260],[920,260],[1660,260],[2400,260],[3140,260],[3940,260],[4440,120],[4850,-20]];
+const guns=[2710,2850,2990,3510,3650,3790].map((x,i)=>({x,t:i%3*.2,side:i%2?1:-1}));
+const orbs=[{x:4300,y:160},{x:4710,y:20}];
 const HINT=['Прыгай по блокам','Подкат под стены','Прыжок + рывок','Пари розовое в воздухе','Пари розовое в воздухе','СУПЕР: пари, затем сразу рывок','Ещё раз супер!','Финиш впереди'];
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));g.prepend(R.domElement);
 const S=new THREE.Scene();S.background=new THREE.Color(0x140f2e);S.fog=new THREE.Fog(0x140f2e,400,1400);
@@ -38,19 +38,19 @@ function put(m,x,s,y){m.position.set(s,-y,-x);return m}
 function ball(r,col){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),new THREE.MeshBasicMaterial({color:col}));S.add(m);return m}
 for(const p of P)put(box(140,40,p[2],0x2b2160,0x4de8ff),p[0]+p[2]/2,0,p[1]+20);
 for(const w of walls){const m=box(160,92,w[1],0x8a3ac0,0xe0a0ff);m.material.transparent=true;m.material.opacity=.55;put(m,w[0]+w[1]/2,0,186)}
-for(let i=0;i<120;i++){const h=200+(i*83)%400,side=i%2?1:-1;put(box(70,h,70,0x221a4a,i%3?0x3a2d70:0xffd166),i*45-200,side*(330+(i*97)%220),620-h/2)}
+for(let i=0;i<130;i++){const h=200+(i*83)%400,side=i%2?1:-1;put(box(70,h,70,0x221a4a,i%3?0x3a2d70:0xffd166),i*45-200,side*(330+(i*97)%220),620-h/2)}
 put(box(3000,2,6000,0x5a1030),2400,0,520);
 const flags=CP.map(c=>put(box(8,34,8,0x777777),c[0],-64,c[1]-17));
 for(const u of guns)for(const s of[-200,200]){put(box(34,30,34,0xff4fb0,0xffffff),u.x,s,185);put(box(16,8,8,0xffffff),u.x,s-Math.sign(s)*24,185)}
 orbs.forEach(o=>o.m=put(ball(14,0xff4fb0),o.x,0,o.y));
-put(box(140,10,10,0xffd166),4760,0,-110);for(const s of[-66,66])put(box(8,90,8,0xffd166),4760,s,-65);
+put(box(140,10,10,0xffd166),5140,0,-110);for(const s of[-66,66])put(box(8,90,8,0xffd166),5140,s,-65);
 // герой: аниме-бегун, лицом к -z
 const hero=new THREE.Group(),body=new THREE.Group();hero.add(body);S.add(hero);
 const part=(w,h,d,c,x,y,z)=>{const m=box(w,h,d,c,null,body);m.position.set(x,y,z);return m};
 const torso=part(16,16,10,0x4de8ff,0,21,0);part(14,13,13,0xffd7b5,0,35,0);part(17,7,16,0xff4fb0,0,43,1);part(12,3,1,0x140f2e,0,36,-7);part(6,4,22,0xffd166,0,29,13);
 const legs=[part(6,13,7,0x221a4a,-5,7,0),part(6,13,7,0x221a4a,5,7,0)];
-let p,cp=0,bul=[],deaths=0,time=0,win=false,msg='',msgT=0,jx=0,jy=0;
-function spawn(){p={x:CP[cp][0],s:0,y:CP[cp][1],vy:0,fx:1,fs:0,h:40,ground:true,coy:0,buf:0,dash:0,can:true,slide:0,pw:0,sup:0};bul.forEach(b=>S.remove(b.m));bul=[];orbs.forEach(o=>o.t=0)}
+let p,cp=0,bul=[],deaths=0,time=0,win=false,msg='',msgT=0,jx=0,jy=0,yaw=0,slow=0;
+function spawn(){yaw=0;p={x:CP[cp][0],s:0,y:CP[cp][1],vy:0,fx:1,fs:0,h:40,ground:true,coy:0,buf:0,dash:0,can:true,slide:0,pw:0,sup:0};bul.forEach(b=>S.remove(b.m));bul=[];orbs.forEach(o=>o.t=0)}
 const say=t=>{msg=t;msgT=1};
 const over=(a,len)=>p.x+9>a&&p.x-9<a+len;
 const inWall=()=>Math.abs(p.s)<89&&p.y>140&&p.y-40<232&&walls.some(w=>over(w[0],w[1]));
@@ -59,12 +59,12 @@ function press(k){
  if(win){win=false;cp=0;deaths=0;time=0;spawn();return}
  if(k==='jump'){const t=!p.ground&&target();
   if(t){if(t.m&&bul.includes(t)){S.remove(t.m);bul.splice(bul.indexOf(t),1)}else t.t=.8;p.vy=-400;p.dash=0;p.can=true;p.pw=.5;say('Парри!')}else p.buf=.12}
- if(k==='dash'){if(p.pw>0&&!p.ground){p.pw=0;p.sup=DT;p.vy=-SY;say('СУПЕР ПАРРИ!')}else if(p.can&&p.dash<=0){p.dash=DT;p.can=false;p.slide=0}}
+ if(k==='dash'){if(p.pw>0&&!p.ground){p.pw=0;p.sup=DT;p.vy=-SY;slow=.4;say('СУПЕР ПАРРИ!')}else if(p.can&&p.dash<=0){p.dash=DT;p.can=false;p.slide=0}}
  if(k==='slide'&&p.ground)p.slide=.45;
 }
 function step(dt){
  if(win)return;time+=dt;msgT-=dt;p.buf-=dt;p.coy-=dt;p.pw-=dt;p.sup-=dt;p.dash-=dt;p.slide-=dt;
- const len=Math.hypot(jx,jy),mv=len>.25;if(mv&&p.dash<=0){p.fx=-jy/len;p.fs=jx/len}
+ const len=Math.hypot(jx,jy),mv=len>.25;if(mv&&p.dash<=0){const f=-jy/len,q=jx/len,c=Math.cos(yaw),n=Math.sin(yaw);p.fx=f*c+q*n;p.fs=q*c-f*n}
  const low=inWall(),sl=p.slide>0||(low&&p.h===20);p.h=sl?20:40;
  let vx=sl?p.fx*300:mv?p.fx*RUN:0,vs=sl?p.fs*300:mv?p.fs*RUN:0;
  if(p.sup>0){vx+=p.fx*SX;vs+=p.fs*SX}
@@ -76,13 +76,13 @@ function step(dt){
  p.y+=p.vy*dt;p.ground=false;
  if(Math.abs(p.s)<79)for(const q of P)if(over(q[0],q[2])&&p.y>q[1]&&p.y-p.h<q[1]+40){
   if(p.vy>=0){p.y=q[1];p.ground=true;p.coy=.1;p.can=true;p.pw=0}else p.y=q[1]+40+p.h;p.vy=0}
- for(const u of guns){u.t-=dt;if(p.x>u.from&&p.x<u.to&&u.t<=0){u.side*=-1;u.t=.45;bul.push({x:u.x,s:u.side*180,y:185,v:-u.side*200,m:ball(9,0xff4fb0)})}}
+ for(const u of guns){u.t-=dt;if(u.t<=0){u.side*=-1;u.t=.7;bul.push({x:u.x,s:u.side*180,y:185,v:-u.side*110,m:ball(9,0xff4fb0)})}}
  for(const b of bul){b.s+=b.v*dt;put(b.m,b.x,b.s,b.y)}
  bul=bul.filter(b=>Math.abs(b.s)<=190||(S.remove(b.m),false));
  orbs.forEach(o=>{o.t-=dt;o.m.visible=o.t<=0});
  if((!p.ground&&bul.some(b=>Math.hypot(b.x-p.x,b.s-p.s,b.y-(p.y-p.h/2))<14))||p.y>CP[cp][1]+170){deaths++;spawn();say('С чекпоинта');return}
  if(cp<CP.length-1&&p.ground&&p.x>=CP[cp+1][0]&&Math.abs(p.y-CP[cp+1][1])<2){cp++;say('Чекпоинт')}
- if(p.x>4750&&p.ground)win=true;
+ if(p.x>5130&&p.ground)win=true;
 }
 let W=0,H=0,cy=200,run=0,last=0,acc=0;
 function draw(){
@@ -90,9 +90,9 @@ function draw(){
  put(hero,p.x,p.s,p.y);hero.rotation.y=Math.atan2(-p.fs,p.fx);
  body.rotation.x=p.h===20?1.2:p.dash>0?-.5:0;
  run+=.25;const moving=p.ground&&Math.hypot(jx,jy)>.25;legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(run+i*3.14):0);
- torso.material.color.set(p.pw>0?0xff4fb0:p.can?0x4de8ff:0x8a86a8);
+ hero.scale.setScalar(slow>0?1.5:1);torso.material.color.set(slow>0?0xffd166:p.pw>0?0xff4fb0:p.can?0x4de8ff:0x8a86a8);
  flags.forEach((f,i)=>f.material.color.set(cp>=i?0x6dff9c:0x777777));
- cy+=(p.y-cy)*.1;cam.position.set(p.s*.7,-cy+120,-p.x+210);cam.lookAt(p.s*.7,-cy+20,-p.x-120);
+ cy+=(p.y-cy)*.1;const n=Math.sin(yaw),c=Math.cos(yaw);cam.position.set(p.s*.7+n*210,-cy+120,-p.x+c*210);cam.lookAt(p.s*.7-n*120,-cy+20,-p.x-c*120);
  R.render(S,cam);
  hud.textContent=win?'Трасса пройдена!\n'+time.toFixed(1)+' с, смертей: '+deaths+'\nНажми кнопку, чтобы ещё раз':'Смерти: '+deaths+'   Время: '+time.toFixed(1)+'\n'+(msgT>0?msg:HINT[cp]);
  const can=!p.ground&&!!target();jb.classList.toggle('parry',can);jb.textContent=can?'ПАРИ':'Прыжок';
@@ -103,7 +103,12 @@ function stick(e){let dx=e.clientX-px,dy=e.clientY-py;if(innerHeight>innerWidth)
 st.addEventListener('pointerdown',e=>{e.preventDefault();sid=e.pointerId;st.setPointerCapture(sid);const r=st.getBoundingClientRect();px=r.left+r.width/2;py=r.top+r.height/2;stick(e)});
 st.addEventListener('pointermove',e=>{if(e.pointerId===sid)stick(e)});
 for(const ev of['pointerup','pointercancel'])st.addEventListener(ev,e=>{if(e.pointerId===sid){sid=null;jx=jy=0;kn.style.transform=''}});
+const cv=R.domElement;let cid=null,cx=0;
+const gx=e=>innerHeight>innerWidth?e.clientY:e.clientX;
+cv.addEventListener('pointerdown',e=>{e.preventDefault();cid=e.pointerId;cx=gx(e);cv.setPointerCapture(cid)});
+cv.addEventListener('pointermove',e=>{if(e.pointerId===cid){yaw-=(gx(e)-cx)*.008;cx=gx(e)}});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>cid=null);
 addEventListener('contextmenu',e=>e.preventDefault());
-function loop(n){acc+=Math.min((n-last)/1000,.05);last=n;while(acc>1/120){step(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}
+function loop(n){const d=Math.min((n-last)/1000,.05);acc+=d*(slow>0?.4:1);slow-=d;last=n;while(acc>1/120){step(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}
 spawn();requestAnimationFrame(loop);
 </script></body></html>
