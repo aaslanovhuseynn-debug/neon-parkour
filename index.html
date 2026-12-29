@@ -1,120 +1,109 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<title>Неон-Паркур</title>
-<meta name="claude:search" content="Киберпанк-паркур для телефона: прыжки, подкаты, рывок, паррирование розовых пуль и супер паррирование. Уровень с чекпоинтами, парящими турелями и пропастями в неоновом стиле.">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<html lang="ru"><head><meta charset="utf-8"><title>Неон-Паркур 3D</title>
+<meta name="claude:search" content="3D киберпанк-паркур для телефона: прыжки, подкаты, рывок, паррирование розовых пуль и супер паррирование. Неоновые платформы, парящие турели, чекпоинты.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#140f2e;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#140f2e;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif;color:#fff}
 #g{position:fixed;left:0;top:0;width:100%;height:100%}
 @media (orientation:portrait){#g{left:100%;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}}
-canvas{position:absolute;inset:0;width:100%;height:100%}
-.pad{position:absolute;bottom:0;padding:12px 36px 20px;display:grid;grid-template-columns:72px 72px;gap:10px}
-#l{left:0}#r{right:0}
-button{height:68px;border-radius:18px;border:2px solid #4de8ff;background:#140f2ecc;color:#fff;font-size:15px;font-weight:800;touch-action:none;padding:0}
-button.on{background:#4de8ff;color:#140f2e}
-button.parry{border-color:#ff4fb0;background:#ff4fb0;color:#fff}
-</style>
-</head>
-<body>
-<div id="g"><canvas id="c"></canvas>
-<div class="pad" id="l"><button data-k="left">◀</button><button data-k="right">▶</button></div>
-<div class="pad" id="r"><button data-k="slide">Подкат</button><button data-k="dash">Рывок</button><span></span><button data-k="jump" id="jb">Прыжок</button></div></div>
+canvas{position:absolute;inset:0}
+#hud{position:absolute;top:10px;width:100%;text-align:center;font-weight:800;pointer-events:none;text-shadow:0 0 6px #000;white-space:pre-line}
+#stick{position:absolute;left:40px;bottom:28px;width:130px;height:130px;border-radius:50%;border:2px solid #4de8ff;background:#140f2e88}
+#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#4de8ff}
+#btn{position:absolute;right:36px;bottom:20px;display:grid;grid-template-columns:76px 76px;gap:10px}
+button{height:68px;border-radius:20px;border:2px solid #4de8ff;background:#140f2ecc;color:#fff;font-size:15px;font-weight:800;touch-action:none}
+button.parry{border-color:#ff4fb0;background:#ff4fb0}
+</style></head><body>
+<div id="g"><div id="hud">Загрузка…</div><div id="stick"><div id="knob"></div></div>
+<div id="btn"><button data-k="slide">Подкат</button><button data-k="dash">Рывок</button><span></span><button data-k="jump" id="jb">Прыжок</button></div></div>
+<script>onerror=(m,u,l)=>{document.getElementById('hud').textContent='Ошибка: '+m+' ('+l+')'}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-onerror=(m,u,l)=>{document.body.insertAdjacentHTML("beforeend",'<p style="position:fixed;top:40px;left:10px;color:#fff;z-index:9">Ошибка: '+m+" (строка "+l+")</p>")};
-const c=document.getElementById('c'),x=c.getContext('2d'),jb=document.getElementById('jb');
-const G=1800,JV=560,RUN=220,DV=560,DT=.18;
-const SUPER_X=(DV*DT/4)/DT, SUPER_Y=Math.sqrt(2*G*(JV*JV/(2*G))/3);
-// платформы [x, верх, ширина, высота]
-const P=[[-40,260,340,300],[380,240,90,320],[550,200,90,360],[720,230,90,330],[890,260,810,300],[1900,260,150,300],[2260,260,340,300],[2900,260,300,300],[3520,260,330,300],[4010,120,240,440],[4420,-20,420,600]];
-const walls=[[1050,90],[1250,140],[1500,190]].map(a=>[a[0],-300,a[1],532]);
-const solids=P.concat(walls);
+const $=i=>document.getElementById(i),g=$('g'),hud=$('hud'),jb=$('jb');
+const G=1800,JV=560,RUN=220,DV=560,DT=.18,SX=DV/4,SY=Math.sqrt(2*G*(JV*JV/(2*G))/3);
+// x = вперёд, s = вбок, y = вниз. Платформы: [x, верх, длина]
+const P=[[-40,260,340],[380,240,90],[550,200,90],[720,230,90],[890,260,810],[1900,260,150],[2260,260,340],[2900,260,300],[3520,260,330],[4010,120,240],[4420,-20,420]];
+const walls=[[1050,90],[1250,140],[1500,190]];
 const CP=[[40,260],[920,260],[1620,260],[2400,260],[2940,260],[3560,260],[4060,120],[4470,-20]];
-const turrets=[{x:3120,y:190,min:2610,from:2350,to:2890,t:0},{x:3740,y:190,min:3210,from:2930,to:3510,t:0}];
-const orbs=[{x:3920,y:160,t:0},{x:4330,y:20,t:0}];
-const hints=[[60,'Прыгай по блокам'],[930,'Подкат под стены'],[1640,'Прыжок + рывок'],[2400,'Парируй розовое: прыжок в воздухе'],[3560,'СУПЕР: пари, затем сразу рывок'],[4060,'Ещё раз супер!']];
-const keys={};let p,cp=0,bul=[],deaths=0,time=0,win=false,camX=0,camY=200,msg='',msgT=0;
-function spawn(){p={x:CP[cp][0],y:CP[cp][1],vx:0,vy:0,f:1,h:40,ground:true,coy:0,buf:0,dash:0,canDash:true,slide:0,pw:0,sup:0};bul=[];orbs.forEach(o=>o.t=0)}
-function say(t){msg=t;msgT=1}
-function hit(r,h){return p.x+9>r[0]&&p.x-9<r[0]+r[2]&&p.y>r[1]&&p.y-h<r[1]+r[3]}
-function target(){const cy=p.y-p.h/2,near=o=>Math.hypot(o.x-p.x,o.y-cy)<50;return bul.find(near)||orbs.find(o=>o.t<=0&&near(o))}
+const guns=[[2710,2450,2890],[3330,3000,3500]].map(a=>({x:a[0],from:a[1],to:a[2],t:0,side:1}));
+const orbs=[{x:3920,y:160},{x:4330,y:20}];
+const HINT=['Прыгай по блокам','Подкат под стены','Прыжок + рывок','Пари розовое в воздухе','Пари розовое в воздухе','СУПЕР: пари, затем сразу рывок','Ещё раз супер!','Финиш впереди'];
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));g.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x140f2e);S.fog=new THREE.Fog(0x140f2e,400,1400);
+const cam=new THREE.PerspectiveCamera(65,2,1,2000);
+S.add(new THREE.HemisphereLight(0x9ad8ff,0x3a1050,.9));const sun=new THREE.DirectionalLight(0xff9ad5,.7);sun.position.set(100,300,200);S.add(sun);
+function box(w,h,d,col,edge,par){const geo=new THREE.BoxGeometry(w,h,d),m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));
+ if(edge)m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:edge})));(par||S).add(m);return m}
+function put(m,x,s,y){m.position.set(s,-y,-x);return m}
+function ball(r,col){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),new THREE.MeshBasicMaterial({color:col}));S.add(m);return m}
+for(const p of P)put(box(140,40,p[2],0x2b2160,0x4de8ff),p[0]+p[2]/2,0,p[1]+20);
+for(const w of walls){const m=box(160,92,w[1],0x8a3ac0,0xe0a0ff);m.material.transparent=true;m.material.opacity=.55;put(m,w[0]+w[1]/2,0,186)}
+for(let i=0;i<120;i++){const h=200+(i*83)%400,side=i%2?1:-1;put(box(70,h,70,0x221a4a,i%3?0x3a2d70:0xffd166),i*45-200,side*(330+(i*97)%220),620-h/2)}
+put(box(3000,2,6000,0x5a1030),2400,0,520);
+const flags=CP.map(c=>put(box(8,34,8,0x777777),c[0],-64,c[1]-17));
+for(const u of guns)for(const s of[-200,200]){put(box(34,30,34,0xff4fb0,0xffffff),u.x,s,185);put(box(16,8,8,0xffffff),u.x,s-Math.sign(s)*24,185)}
+orbs.forEach(o=>o.m=put(ball(14,0xff4fb0),o.x,0,o.y));
+put(box(140,10,10,0xffd166),4760,0,-110);for(const s of[-66,66])put(box(8,90,8,0xffd166),4760,s,-65);
+// герой: аниме-бегун, лицом к -z
+const hero=new THREE.Group(),body=new THREE.Group();hero.add(body);S.add(hero);
+const part=(w,h,d,c,x,y,z)=>{const m=box(w,h,d,c,null,body);m.position.set(x,y,z);return m};
+const torso=part(16,16,10,0x4de8ff,0,21,0);part(14,13,13,0xffd7b5,0,35,0);part(17,7,16,0xff4fb0,0,43,1);part(12,3,1,0x140f2e,0,36,-7);part(6,4,22,0xffd166,0,29,13);
+const legs=[part(6,13,7,0x221a4a,-5,7,0),part(6,13,7,0x221a4a,5,7,0)];
+let p,cp=0,bul=[],deaths=0,time=0,win=false,msg='',msgT=0,jx=0,jy=0;
+function spawn(){p={x:CP[cp][0],s:0,y:CP[cp][1],vy:0,fx:1,fs:0,h:40,ground:true,coy:0,buf:0,dash:0,can:true,slide:0,pw:0,sup:0};bul.forEach(b=>S.remove(b.m));bul=[];orbs.forEach(o=>o.t=0)}
+const say=t=>{msg=t;msgT=1};
+const over=(a,len)=>p.x+9>a&&p.x-9<a+len;
+const inWall=()=>Math.abs(p.s)<89&&p.y>140&&p.y-40<232&&walls.some(w=>over(w[0],w[1]));
+function target(){const near=o=>Math.hypot(o.x-p.x,o.y-(p.y-p.h/2),(o.s||0)-p.s)<55;return bul.find(near)||orbs.find(o=>o.t<=0&&near(o))}
 function press(k){
  if(win){win=false;cp=0;deaths=0;time=0;spawn();return}
  if(k==='jump'){const t=!p.ground&&target();
-  if(t){if(bul.includes(t))bul.splice(bul.indexOf(t),1);else t.t=.8;p.vy=-400;p.dash=0;p.canDash=true;p.pw=.5;say('Парри!')}
-  else p.buf=.12}
- if(k==='dash'){
-  if(p.pw>0&&!p.ground){p.pw=0;p.sup=DT;p.vy=-SUPER_Y;say('СУПЕР ПАРРИ!')}
-  else if(p.canDash&&p.dash<=0){p.dash=DT;p.canDash=false;p.slide=0}}
+  if(t){if(t.m&&bul.includes(t)){S.remove(t.m);bul.splice(bul.indexOf(t),1)}else t.t=.8;p.vy=-400;p.dash=0;p.can=true;p.pw=.5;say('Парри!')}else p.buf=.12}
+ if(k==='dash'){if(p.pw>0&&!p.ground){p.pw=0;p.sup=DT;p.vy=-SY;say('СУПЕР ПАРРИ!')}else if(p.can&&p.dash<=0){p.dash=DT;p.can=false;p.slide=0}}
  if(k==='slide'&&p.ground)p.slide=.45;
 }
 function step(dt){
  if(win)return;time+=dt;msgT-=dt;p.buf-=dt;p.coy-=dt;p.pw-=dt;p.sup-=dt;p.dash-=dt;p.slide-=dt;
- const dir=(keys.right?1:0)-(keys.left?1:0);if(dir&&p.dash<=0)p.f=dir;
- const low=walls.some(w=>hit(w,40));
- const sliding=p.slide>0||(low&&p.h===20);
- p.h=sliding?20:40;
- p.vx=sliding?p.f*300:dir*RUN;
- if(p.sup>0)p.vx+=p.f*SUPER_X;
- if(p.dash>0){p.vx=p.f*DV;p.vy=0}else p.vy=Math.min(p.vy+G*dt,900);
- if(p.buf>0&&p.coy>0&&!low){p.vy=-JV;p.buf=0;p.coy=0;p.slide=0;p.h=40}
- p.x+=p.vx*dt;
- for(const r of solids)if(hit(r,p.h))p.x=p.vx>0?r[0]-9:r[0]+r[2]+9;
+ const len=Math.hypot(jx,jy),mv=len>.25;if(mv&&p.dash<=0){p.fx=-jy/len;p.fs=jx/len}
+ const low=inWall(),sl=p.slide>0||(low&&p.h===20);p.h=sl?20:40;
+ let vx=sl?p.fx*300:mv?p.fx*RUN:0,vs=sl?p.fs*300:mv?p.fs*RUN:0;
+ if(p.sup>0){vx+=p.fx*SX;vs+=p.fs*SX}
+ if(p.dash>0){vx=p.fx*DV;vs=p.fs*DV;p.vy=0}else p.vy=Math.min(p.vy+G*dt,900);
+ if(p.buf>0&&p.coy>0&&!low){p.vy=-JV;p.buf=p.coy=p.slide=0;p.h=40}
+ const ox=p.x,os=p.s;p.x+=vx*dt;p.s+=vs*dt;
+ const solid=()=>(!sl&&inWall())||(Math.abs(p.s)<79&&P.some(q=>over(q[0],q[2])&&p.y>q[1]+.1&&p.y-p.h<q[1]+40));
+ if(solid()){p.x=ox;if(solid()){p.x=ox+vx*dt;p.s=os;if(solid())p.x=ox}}
  p.y+=p.vy*dt;p.ground=false;
- for(const r of solids)if(hit(r,p.h)){
-  if(p.vy>=0){p.y=r[1];p.ground=true;p.coy=.1;p.canDash=true;p.pw=0}else p.y=r[1]+r[3]+p.h;
-  p.vy=0}
- for(const t of turrets){t.t-=dt;if(p.x>t.from&&p.x<t.to&&t.t<=0){bul.push({x:t.x-16,y:t.y,min:t.min});t.t=.8}}
- for(const b of bul)b.x-=200*dt;
- bul=bul.filter(b=>b.x>b.min);
- orbs.forEach(o=>o.t-=dt);
- if(bul.some(b=>Math.hypot(b.x-p.x,b.y-(p.y-p.h/2))<14)||p.y>CP[cp][1]+170){deaths++;spawn();say('С чекпоинта');return}
+ if(Math.abs(p.s)<79)for(const q of P)if(over(q[0],q[2])&&p.y>q[1]&&p.y-p.h<q[1]+40){
+  if(p.vy>=0){p.y=q[1];p.ground=true;p.coy=.1;p.can=true;p.pw=0}else p.y=q[1]+40+p.h;p.vy=0}
+ for(const u of guns){u.t-=dt;if(p.x>u.from&&p.x<u.to&&u.t<=0){u.side*=-1;u.t=.45;bul.push({x:u.x,s:u.side*180,y:185,v:-u.side*200,m:ball(9,0xff4fb0)})}}
+ for(const b of bul){b.s+=b.v*dt;put(b.m,b.x,b.s,b.y)}
+ bul=bul.filter(b=>Math.abs(b.s)<=190||(S.remove(b.m),false));
+ orbs.forEach(o=>{o.t-=dt;o.m.visible=o.t<=0});
+ if((!p.ground&&bul.some(b=>Math.hypot(b.x-p.x,b.s-p.s,b.y-(p.y-p.h/2))<14))||p.y>CP[cp][1]+170){deaths++;spawn();say('С чекпоинта');return}
  if(cp<CP.length-1&&p.ground&&p.x>=CP[cp+1][0]&&Math.abs(p.y-CP[cp+1][1])<2){cp++;say('Чекпоинт')}
- if(p.x>4740&&p.ground)win=true;
+ if(p.x>4750&&p.ground)win=true;
 }
-function box(a,b,w,h,f,s){x.fillStyle=f;x.fillRect(a,b,w,h);if(s){x.strokeStyle=s;x.lineWidth=2;x.strokeRect(a,b,w,h)}}
-function dot(a,b,r,f){x.fillStyle=f;x.shadowColor=f;x.shadowBlur=14;x.beginPath();x.arc(a,b,r,0,7);x.fill();x.shadowBlur=0}
-function text(t,a,b,s,f){x.font='800 '+s+'px system-ui';x.textAlign='center';x.fillStyle=f;x.fillText(t,a,b)}
+let W=0,H=0,cy=200,run=0,last=0,acc=0;
 function draw(){
- const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
- if(!W||!H)return;
- if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
- const s=Math.min(W/480,H/360),vw=W/s,vh=H/s;
- x.setTransform(d*s,0,0,d*s,0,0);box(0,0,vw,vh,'#140f2e');
- for(let i=0;i<24;i++){const bx=((i*97-camX*.3)%(vw+100)+vw+100)%(vw+100)-60,bh=80+(i*53)%160;
-  box(bx,vh-bh,50,bh,'#221a4a');for(let j=0;j<5;j++)box(bx+10+(j%2)*20,vh-bh+10+j*22,7,7,(i+j)%3?'#3a2d70':'#ffd166')}
- camX+=(p.x+p.f*60-vw/2-camX)*.1;camY+=(p.y-vh*.55-camY)*.1;
- x.translate(-camX,-camY);
- box(camX,385,vw,600,'#ff2d5533','#ff2d55');
- for(const r of P)box(r[0],r[1],r[2],r[3],'#2b2160','#4de8ff');
- for(const w of walls)box(w[0],w[1],w[2],w[3],'#4a2a6e','#c77dff');
- for(const h of hints)text(h[1],h[0]+110,h[0]>4000?h[0]>4040?-30:0:110,14,'#fff');
- for(let i=1;i<CP.length;i++)box(CP[i][0],CP[i][1]-30,4,30,cp>=i?'#6dff9c':'#777');
- for(const t of turrets){box(t.x-14,t.y-14,30,28,'#ff4fb0','#fff');box(t.x-24,t.y-4,10,8,'#fff')}
- for(const b of bul)dot(b.x,b.y,8,'#ff4fb0');
- for(const o of orbs)if(o.t<=0)dot(o.x,o.y,13,'#ff4fb0');
- box(4760,-90,6,70,'#ffd166');text('ФИНИШ',4763,-100,16,'#ffd166');
- const t=p.y-p.h;
- box(p.x-9,t,18,p.h,p.pw>0?'#ff4fb0':p.canDash?'#4de8ff':'#8a86a8');
- box(p.x-9+(p.f>0?7:0),t+5,11,5,'#140f2e');
- box(p.x-p.f*9-(p.f>0?14:0),t+10,14,4,'#ffd166');
- x.setTransform(d*s,0,0,d*s,0,0);
- text('Смерти: '+deaths+'   Время: '+time.toFixed(1),vw/2,34,16,'#fff');
- if(msgT>0)text(msg,vw/2,64,22,'#ffd166');
- if(win){box(0,0,vw,vh,'#140f2ee6');text('Трасса пройдена!',vw/2,vh/2-20,32,'#6dff9c');text(time.toFixed(1)+' с, смертей: '+deaths,vw/2,vh/2+16,20,'#fff');text('Нажми кнопку, чтобы ещё раз',vw/2,vh/2+50,16,'#4de8ff')}
+ if(g.clientWidth!==W||g.clientHeight!==H){W=g.clientWidth;H=g.clientHeight;if(W&&H){R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix()}}
+ put(hero,p.x,p.s,p.y);hero.rotation.y=Math.atan2(-p.fs,p.fx);
+ body.rotation.x=p.h===20?1.2:p.dash>0?-.5:0;
+ run+=.25;const moving=p.ground&&Math.hypot(jx,jy)>.25;legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(run+i*3.14):0);
+ torso.material.color.set(p.pw>0?0xff4fb0:p.can?0x4de8ff:0x8a86a8);
+ flags.forEach((f,i)=>f.material.color.set(cp>=i?0x6dff9c:0x777777));
+ cy+=(p.y-cy)*.1;cam.position.set(p.s*.7,-cy+120,-p.x+210);cam.lookAt(p.s*.7,-cy+20,-p.x-120);
+ R.render(S,cam);
+ hud.textContent=win?'Трасса пройдена!\n'+time.toFixed(1)+' с, смертей: '+deaths+'\nНажми кнопку, чтобы ещё раз':'Смерти: '+deaths+'   Время: '+time.toFixed(1)+'\n'+(msgT>0?msg:HINT[cp]);
  const can=!p.ground&&!!target();jb.classList.toggle('parry',can);jb.textContent=can?'ПАРИ':'Прыжок';
 }
-for(const b of document.querySelectorAll('button')){const k=b.dataset.k;
- b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;b.classList.add('on');press(k)});
- for(const ev of ['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{keys[k]=false;b.classList.remove('on')});}
-const map={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'slide',ShiftLeft:'dash',Space:'jump'};
-addEventListener('keydown',e=>{const k=map[e.code];if(k){e.preventDefault();if(!e.repeat){keys[k]=true;press(k)}}});
-addEventListener('keyup',e=>{const k=map[e.code];if(k)keys[k]=false});
+for(const b of document.querySelectorAll('button'))b.addEventListener('pointerdown',e=>{e.preventDefault();press(b.dataset.k)});
+const st=$('stick'),kn=$('knob');let sid=null,px=0,py=0;
+function stick(e){let dx=e.clientX-px,dy=e.clientY-py;if(innerHeight>innerWidth)[dx,dy]=[dy,-dx];const m=Math.max(1,Math.hypot(dx,dy)/50);jx=dx/m/50;jy=dy/m/50;kn.style.transform=`translate(${jx*40}px,${jy*40}px)`}
+st.addEventListener('pointerdown',e=>{e.preventDefault();sid=e.pointerId;st.setPointerCapture(sid);const r=st.getBoundingClientRect();px=r.left+r.width/2;py=r.top+r.height/2;stick(e)});
+st.addEventListener('pointermove',e=>{if(e.pointerId===sid)stick(e)});
+for(const ev of['pointerup','pointercancel'])st.addEventListener(ev,e=>{if(e.pointerId===sid){sid=null;jx=jy=0;kn.style.transform=''}});
 addEventListener('contextmenu',e=>e.preventDefault());
-let last=0,acc=0;
 function loop(n){acc+=Math.min((n-last)/1000,.05);last=n;while(acc>1/120){step(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}
 spawn();requestAnimationFrame(loop);
-</script>
-</body>
-</html>
+</script></body></html>
